@@ -141,10 +141,10 @@
     <div class="controls">
       <span class="ctl"><span class="lbl">方式</span>
         <select id="strategySelect" class="strategySelect" aria-label="方式">
-          <option value="ririido" selected>りりど式</option>
+          <option value="ririido">りりど式</option>
           <option value="nuke1">ぬけまる式1</option>
           <option value="nuke2">ぬけまる式2</option>
-          <option value="line">横整列</option>
+          <option value="line" selected>横整列</option>
           <option value="custom">カスタム</option>
         </select>
       </span>
@@ -284,7 +284,7 @@ let custom = (() => {
   } catch (e) {}
   return { type: 'cols', order: toFlat(STRATS.ririido) };
 })();
-let strategy = 'ririido';
+let strategy = 'line';
 function strat() {
   if (strategy !== 'custom') return STRATS[strategy];
   return custom.type === 'cols'
@@ -552,8 +552,9 @@ function mfAoeSvg(p) {
   else s += `<path d="M${C - 300} ${C}a300 300 0 1 0 600 0a300 300 0 1 0 -600 0Z M${mx - AOE.shieldInner * Y} ${my}a${AOE.shieldInner * Y} ${AOE.shieldInner * Y} 0 1 0 ${2 * AOE.shieldInner * Y} 0a${AOE.shieldInner * Y} ${AOE.shieldInner * Y} 0 1 0 ${-2 * AOE.shieldInner * Y} 0Z" fill-rule="evenodd" ${st}/>`;
   if (p.fW === 'legs') {
     const h = AOE.legHalf;
-    s += `<polygon points="${P([[h, -5], [45, -5], [45, 45], [h, 45]])}" ${st}/>`;
-    s += `<polygon points="${P([[-h, -5], [-45, -5], [-45, 45], [-h, 45]])}" ${st}/>`;
+    // 脚：Fの左右を端から端まで（Fの後ろ側も含めて）焼く。安置は縦長の帯だけ
+    s += `<polygon points="${P([[h, -45], [45, -45], [45, 45], [h, 45]])}" ${st}/>`;
+    s += `<polygon points="${P([[-h, -45], [-45, -45], [-45, 45], [-h, 45]])}" ${st}/>`;
   } else {
     const h = AOE.staffHalf;
     s += `<polygon points="${P([[-h, -45], [h, -45], [h, 45], [-h, 45]])}" ${st}/>`;
@@ -1064,7 +1065,6 @@ renderOrderUI();
 resetToIdle();
 renderAll();
 </script>
-<!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "69e65a6b5ec64e5bb4b6a6c1c07c4667"}'></script><!-- End Cloudflare Web Analytics -->
-
+  <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "69e65a6b5ec64e5bb4b6a6c1c07c4667"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
