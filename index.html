@@ -84,11 +84,15 @@
   .practiceBar{height:12px;border-radius:999px;background:#18203a;overflow:hidden;border:1px solid #33426a}
   .practiceFill{height:100%;background:linear-gradient(90deg,#6bdcff,#77f2a3);width:100%;transform-origin:left}
   .arenaWrap{position:relative;aspect-ratio:1/1;width:100%}
-  .arenaWrap svg{width:100%;height:100%;display:block;border-radius:14px;background:#080b14;touch-action:manipulation}
+  .arenaWrap svg{width:100%;height:100%;display:block;touch-action:manipulation}
   .arenaWrap svg.clickable{cursor:crosshair}
   /* Cを上にする：フィールドを180°回し、文字とマークは正立のまま */
-  .arenaWrap svg.flipC{transform:rotate(180deg)}
-  .arenaWrap svg.flipC text,.arenaWrap svg.flipC .upright{transform-box:fill-box;transform-origin:center;transform:rotate(180deg)}
+  .arenaWrap{overflow:hidden;border-radius:14px;background:#080b14}
+  .arenaWrap svg{transform:rotate(var(--rot,0deg))}
+  .arenaWrap svg text,.arenaWrap svg .upright{transform-box:fill-box;transform-origin:center;transform:rotate(calc(-1 * var(--rot,0deg)))}
+  .centerDebuff{position:absolute;left:50%;bottom:57%;transform:translate(-50%,0);z-index:3;display:flex;gap:6px;align-items:center;pointer-events:none;padding:6px 8px;border-radius:14px;background:rgba(7,10,20,.55);border:1px solid rgba(185,197,255,.28)}
+  .centerDebuff svg{width:46px;height:53px;display:block;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
+  .centerDebuff .stackBadge{font-size:13px;font-weight:900;color:#ffeab8;background:rgba(255,209,102,.2);border:2px solid #ffd166;border-radius:10px;padding:6px 8px}
   .centerOverlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:4}
   .centerBox{display:flex;flex-direction:column;align-items:center;gap:10px}
   .startBtn{pointer-events:auto;min-width:160px;min-height:54px;border-radius:999px;border:2px solid #8aa4ff;background:rgba(7,10,20,.88);box-shadow:0 0 0 3px rgba(111,149,255,.16),0 0 18px rgba(107,220,255,.20);font-size:18px}
@@ -163,6 +167,8 @@
         </select>
       </span>
       <label class="checkChip" title="フィールドを回してCを上に表示します"><input type="checkbox" id="flipC"> Cを上にする</label>
+      <label class="checkChip" title="散開は目、ノックバックは男3体の側が上になるようにフィールドを回します"><input type="checkbox" id="northLock"> 目・男3体を上に</label>
+      <label class="checkChip" title="3カウント中だけ、ミドル／ファーをフィールド中央にも表示します"><input type="checkbox" id="centerDebuff"> デバフを中央にも表示</label>
       <label class="checkChip" title="オン：ノックバックのあと3カウントで次の問題へ／オフ：止まる"><input type="checkbox" id="continuous" checked> 連続モード</label>
     </div>
     <div class="customBox hidden" id="customBox">
@@ -206,6 +212,7 @@
           <div class="setLabel" id="setLabel"></div>
           <div class="pausedBadge hidden" id="pausedBadge">一時停止中</div>
           <div class="flash" id="flash"><span></span></div>
+          <div class="centerDebuff hidden" id="centerDebuffBox"></div>
           <div class="centerOverlay" id="overlay">
             <div class="centerBox">
               <div class="countdown hidden" id="countdown">3</div>
@@ -241,7 +248,7 @@
         <tr><th>Mが盾<br>（ドーナツ）</th><td>Mの足元、帯の中</td><td>Mの足元、十字の線を避けて左右</td></tr>
       </table>
       <div class="footnote">
-        ① <b>男女の安置</b>：中央に男、それをはさんで男女、残りの1方向に女がいてT字になる。中央の男をはさむ男女が本物で、その武器の組み合わせで安置が決まる（上の表）。<br>
+        ① <b>男女の安置</b>：中央の男と、それをはさむ男女の3体が一直線に並ぶ（両端の男女はマーカーの間）。この両端の男女が本物で、その武器の組み合わせで安置が決まる（上の表）。もう1体の女（ニセ）は、本物の男女と同じ距離で、マーカーの方向のどこかに出て、いつも杖を持つ（脚の女がいれば、そちらが本物）。<br>
         ② <b>プレステ散開</b>：プレステは各キャラの頭上に出て、男女の安置の答えが出るころに消える。<br>
         　<b>2列の方式</b>（りりど式・ぬけまる式）：最初に中央の男（D側）・女（B側）の横に4人ずつ並ぶ。同じ組に同じマークが2人いたら、<b>下にいる人どうし</b>が反対の組と入れ替わる。左組が<b>目から見て左</b>のグループ。<br>
         　<b>横整列</b>：Cを北として左から並び、同じマークの2人は、列で左にいる人が目から見て左のグループ。<br>
@@ -324,8 +331,9 @@ function genProblem() {
     mW: pick(['sword', 'shield']),
     fW: pick(['legs', 'staff']),
     decoyMSide: pick([1, -1]),
+    loneFA: -90 + 45 * Math.floor(Math.random() * 8),   // 外周の単独の女：8つのマーカーのどれかの上
     decoyMW: pick(['sword', 'shield']),
-    decoyFW: pick(['legs', 'staff']),
+    decoyFW: 'staff',   // ニセの女はいつも杖
     glitch: pick(['mid', 'remote']),
     eyeA: -90 + 45 * Math.floor(Math.random() * 8),
     stacks: shuffle(ROLES.slice()).slice(0, 2),
@@ -520,7 +528,12 @@ function renderPips() {
  * ============================================================ */
 const WAYMARKS = [['A', -90, '#ff6b6b'], ['B', 0, '#ffd166'], ['C', 90, '#5aa9ff'], ['D', 180, '#c084fc'],
                   ['1', -45, '#ff6b6b'], ['2', 45, '#ffd166'], ['3', 135, '#5aa9ff'], ['4', -135, '#c084fc']];
-const FD = () => state.flipC ? -1 : 1;   // Cを上にしたとき、縦の並び（上下）を保つための符号
+/* フィールドを回しても、画面上で上下にずらした位置になるようにする */
+function offXY(x, y, dy) {
+  const r = rad(state.rot || 0);
+  return [+(x + dy * Math.sin(r)).toFixed(1), +(y + dy * Math.cos(r)).toFixed(1)];
+}
+const at = (x, y, dy) => { const [a, b] = offXY(x, y, dy); return `x="${a}" y="${b}"`; };
 function cloneSvg(kind, weapon, x, y, opts = {}) {
   const isM = kind === 'M';
   const fill = isM ? '#2f4fb0' : '#b0398f';
@@ -529,8 +542,8 @@ function cloneSvg(kind, weapon, x, y, opts = {}) {
   const r = opts.small ? 17 : 21;
   return `<g pointer-events="none" ${opts.glow ? 'filter="url(#glow)"' : ''} opacity="${opts.dim ? .55 : 1}">
     <circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${opts.glow ? 4 : 2.5}"/>
-    <text x="${x}" y="${y - 5 * FD()}" dominant-baseline="central" text-anchor="middle" font-size="${opts.small ? 13 : 15}" font-weight="900" fill="#fff">${isM ? 'M' : 'F'}</text>
-    ${w ? `<text x="${x}" y="${y + 9 * FD()}" dominant-baseline="central" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">${w}</text>` : ''}
+    <text ${at(x, y, -5)} dominant-baseline="central" text-anchor="middle" font-size="${opts.small ? 13 : 15}" font-weight="900" fill="#fff">${isM ? 'M' : 'F'}</text>
+    ${w ? `<text ${at(x, y, 9)} dominant-baseline="central" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">${w}</text>` : ''}
   </g>`;
 }
 function eyeSvg(deg) {
@@ -575,10 +588,10 @@ function psOverlay(p) {
     const [x, y] = frame(p.eyeA, ...slots[r]);
     const me = r === state.me;
     if (p.stacks.includes(r)) s += `<g pointer-events="none"><circle cx="${x}" cy="${y}" r="31" fill="rgba(255,209,102,.16)" stroke="#ffd166" stroke-width="3" stroke-dasharray="6 4"/>
-      <text x="${x}" y="${y + 40 * FD()}" dominant-baseline="central" text-anchor="middle" font-size="12" font-weight="900" fill="#ffeab8" stroke="#000" stroke-width="3" paint-order="stroke">頭割り</text></g>`;
+      <text ${at(x, y, 40)} dominant-baseline="central" text-anchor="middle" font-size="12" font-weight="900" fill="#ffeab8" stroke="#000" stroke-width="3" paint-order="stroke">頭割り</text></g>`;
     s += `<g pointer-events="none">${me ? `<circle cx="${x}" cy="${y}" r="22" fill="rgba(52,87,213,.85)" stroke="#56d7ff" stroke-width="3" filter="url(#glow)"/>` : `<circle cx="${x}" cy="${y}" r="20" fill="rgba(7,10,20,.75)" stroke="rgba(185,197,255,.4)" stroke-width="1.5"/>`}
-      ${psShapeAt(p.marks[r], x, y - 6 * FD(), .75)}
-      <text x="${x}" y="${y + 9 * FD()}" dominant-baseline="central" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">${r}</text></g>`;
+      ${psShapeAt(p.marks[r], ...offXY(x, y, -6), .75)}
+      <text ${at(x, y, 9)} dominant-baseline="central" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">${r}</text></g>`;
   });
   // 同じマークのペアを線で
   MARKS.forEach(mk => {
@@ -595,12 +608,12 @@ function playersSvg(p) {
   return ROLES.map(r => {
     const [x, y] = [C + pos[r][0] * Y, C - pos[r][1] * Y];
     const me = r === state.me;
-    const my = y + (state.flipC ? 29 : -29);   // 回転しても頭上に見えるように
+    const [mx, my] = offXY(x, y, -29);   // 回転しても頭上に見えるように
     return `<g pointer-events="none">
       <circle cx="${x}" cy="${y}" r="14" fill="${col[roleClass(r)]}" stroke="${me ? '#56d7ff' : 'rgba(255,255,255,.7)'}" stroke-width="${me ? 4 : 2}" ${me ? 'filter="url(#glow)"' : ''}/>
-      <text x="${x}" y="${y + 4.5}" text-anchor="middle" font-size="12" font-weight="900" fill="#fff">${r}</text>
-      <circle cx="${x}" cy="${my}" r="13" fill="rgba(7,10,20,.85)" stroke="${MARK_COLOR[p.marks[r]]}" stroke-opacity=".6" stroke-width="1.5"/>
-      ${psShapeAt(p.marks[r], x, my, 1)}</g>`;
+      <text x="${x}" y="${y}" dominant-baseline="central" text-anchor="middle" font-size="12" font-weight="900" fill="#fff">${r}</text>
+      <circle cx="${mx}" cy="${my}" r="13" fill="rgba(7,10,20,.85)" stroke="${MARK_COLOR[p.marks[r]]}" stroke-opacity=".6" stroke-width="1.5"/>
+      ${psShapeAt(p.marks[r], mx, my, 1)}</g>`;
   }).join('');
 }
 function drawArena() {
@@ -609,6 +622,12 @@ function drawArena() {
   const active = p && !['idle', 'countdown', 'intro'].includes(state.phase);
   const revealed = state.phase === 'answered' || state.phase === 'finished';
   const step = state.step;
+  // 表示の向き：Cを上 → 180°。「目・男3体を上に」なら散開は目、ノックバックは男3体の側を上に
+  let rot = state.flipC ? 180 : 0;
+  if (state.northLock && active && step === 1) rot = -90 - p.eyeA;
+  if (state.northLock && active && step === 2) rot = -90 - p.newN;
+  state.rot = ((rot % 360) + 360) % 360;
+  svg.style.setProperty('--rot', state.rot + 'deg');
   let s = `<defs><radialGradient id="floor" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#1a2240"/><stop offset="100%" stop-color="#0f1530"/></radialGradient>
     <clipPath id="arenaClip"><circle cx="${C}" cy="${C}" r="${R_ARENA * Y}"/></clipPath>
     <filter id="glow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
@@ -632,10 +651,10 @@ function drawArena() {
     s += eyeSvg(p.eyeA);
     const [mx, my] = polar(p.realA, CLONE_R);
     const [fx, fy] = polar(p.realA + 180, CLONE_R);
-    // T字：中央に男、それをはさむ本物の男女、残りの方向に女
-    const [dfx, dfy] = polar(p.realA + 90 * p.decoyMSide, CLONE_R);
+    // 中央に男、それをはさむ本物の男女（マーカーの間）、外周の単独の女（マーカーの上・ランダム）
+    const [dfx, dfy] = polar(p.loneFA ?? (p.realA + 90 * p.decoyMSide), CLONE_R);   // 中心からの距離は本物の男女と同じ
     s += cloneSvg('M', p.decoyMW, C, C, {});
-    s += cloneSvg('F', p.decoyFW, dfx, dfy, {});
+    s += cloneSvg('F', 'staff', dfx, dfy, {});   // ニセの女はいつも杖（古い問題履歴でも）
     s += cloneSvg('M', p.mW, mx, my, { glow: revealed });
     s += cloneSvg('F', p.fW, fx, fy, { glow: revealed });
   }
@@ -666,8 +685,8 @@ function drawArena() {
         const members = ROLES.filter(r => fg[r] === g);
         const mine = fg[state.me] === g;
         s += `<g pointer-events="none"><circle cx="${x}" cy="${y}" r="44" fill="rgba(255,209,102,${mine ? .22 : .1})" stroke="#ffd166" stroke-width="${mine ? 3.5 : 2}" stroke-dasharray="6 5" ${mine ? 'filter="url(#glow)"' : ''}/>
-          <text x="${x}" y="${y - 10 * FD()}" dominant-baseline="central" text-anchor="middle" font-size="12" font-weight="900" fill="#ffeab8">${g === 'L' ? '左' : '右'}・${KB_LABEL[d]}</text>
-          <text x="${x}" y="${y + 6 * FD()}" dominant-baseline="central" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">${members.join(' ')}</text></g>`;
+          <text ${at(x, y, -10)} dominant-baseline="central" text-anchor="middle" font-size="12" font-weight="900" fill="#ffeab8">${g === 'L' ? '左' : '右'}・${KB_LABEL[d]}</text>
+          <text ${at(x, y, 6)} dominant-baseline="central" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">${members.join(' ')}</text></g>`;
       });
     }
   }
@@ -686,7 +705,6 @@ function drawArena() {
       : `<g pointer-events="none" stroke="#ff6969" stroke-width="6" stroke-linecap="round"><line x1="${cx - 12}" y1="${cy - 12}" x2="${cx + 12}" y2="${cy + 12}"/><line x1="${cx + 12}" y1="${cy - 12}" x2="${cx - 12}" y2="${cy + 12}"/></g>`;
   }
   svg.innerHTML = s;
-  svg.classList.toggle('flipC', !!state.flipC);
   svg.classList.toggle('clickable', state.phase === 'asking' && !state.paused);
 }
 
@@ -740,7 +758,7 @@ function explain(step, res) {
   if (step === 0) {
     const m = p.mW === 'sword' ? 'Mは剣＝足元に円（Mから離れる）' : 'Mは盾＝ドーナツ（Mの足元へ）';
     const f = p.fW === 'legs' ? 'Fは脚＝左右に範囲（Fの正面の帯へ）' : 'Fは杖＝十字（十字の線を避けて斜めへ）';
-    let h = `中央の男をはさむ男女が本物（T字の横棒の両端）。${m}、${f}。`;
+    let h = `中央の男をはさむ男女が本物（一直線の両端）。${m}、${f}。`;
     if (res && res.hits && res.hits.length) h += `<br><span class="em">当たった攻撃：${res.hits.join('・')}</span>`;
     return h;
   }
@@ -799,7 +817,17 @@ function resetToIdle() {
   document.getElementById('feedback').textContent = IDLE_TEXT;
   document.getElementById('question').textContent = '';
 }
-function renderAll() { renderParty(); renderPips(); drawArena(); renderScore(); renderMeta(); updateNav(); }
+/* 自分のデバフをフィールド中央にも（オプション） */
+function renderCenterDebuff() {
+  const box = document.getElementById('centerDebuffBox');
+  const p = state.prob;
+  // 3カウント中だけ、カウントの数字のすぐ上に出す
+  const on = state.centerDebuff && p && state.phase === 'countdown';
+  box.classList.toggle('hidden', !on);
+  if (!on) return;
+  box.innerHTML = glitchIconSvg(p.glitch);
+}
+function renderAll() { renderCenterDebuff(); renderParty(); renderPips(); drawArena(); renderScore(); renderMeta(); updateNav(); }
 function renderMeta() {
   const t = state.phase === 'idle' ? '未開始' : (state.phase === 'countdown' || state.phase === 'intro') ? '準備中' : state.phase === 'finished' ? '通し練習 / 完了' : `通し練習 / ${STEP_NAMES[state.step]}`;
   document.getElementById('metaText').textContent = t;
@@ -999,6 +1027,8 @@ roleSelect.innerHTML = ROLES.map(r => `<option value="${r}">${r}</option>`).join
 roleSelect.addEventListener('change', () => setMe(roleSelect.value));
 document.getElementById('limitSelect').addEventListener('change', e => { state.limit = +e.target.value; });
 document.getElementById('flipC').addEventListener('change', e => { state.flipC = e.target.checked; drawArena(); });
+document.getElementById('northLock').addEventListener('change', e => { state.northLock = e.target.checked; drawArena(); });
+document.getElementById('centerDebuff').addEventListener('change', e => { state.centerDebuff = e.target.checked; renderCenterDebuff(); });
 document.getElementById('continuous').addEventListener('change', e => { state.continuous = e.target.checked; });
 
 let pickedChip = null;
