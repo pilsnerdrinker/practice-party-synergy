@@ -248,13 +248,13 @@
         <tr><th>Mが盾<br>（ドーナツ）</th><td>Mの足元、帯の中</td><td>Mの足元、十字の線を避けて左右</td></tr>
       </table>
       <div class="footnote">
-        ① <b>男女の安置</b>：中央の男と、それをはさむ男女の3体が一直線に並ぶ（両端の男女はマーカーの間）。この両端の男女が本物で、その武器の組み合わせで安置が決まる（上の表）。もう1体の女（ニセ）は、本物の男女と同じ距離で、マーカーの方向のどこかに出て、いつも杖を持つ（脚の女がいれば、そちらが本物）。<br>
+        ① <b>男女の安置</b>：中央の男と、それをはさむ男女の3体が一直線に並ぶ（両端の男女はマーカーの間）。この両端の男女が本物で、その武器の組み合わせで安置が決まる（上の表）。もう1体の女（ニセ）は、本物の男女と同じ距離で、マーカーの方向のどこかに出て、いつも杖を持つ（脚の女がいれば、そちらが本物）。<b>このはぐれの女がいた方向が、ノックバックの北</b>になる。<br>
         ② <b>プレステ散開</b>：プレステは各キャラの頭上に出て、男女の安置の答えが出るころに消える。<br>
         　<b>2列の方式</b>（りりど式・ぬけまる式）：最初に中央の男（D側）・女（B側）の横に4人ずつ並ぶ。同じ組に同じマークが2人いたら、<b>下にいる人どうし</b>が反対の組と入れ替わる。左組が<b>目から見て左</b>のグループ。<br>
         　<b>横整列</b>：Cを北として左から並び、同じマークの2人は、列で左にいる人が目から見て左のグループ。<br>
         　目を北として、ミドルは両側とも上から <b>〇 × △ □</b> の縦一列。ファーは外周の円に沿ってマーカー3個分（例：目がAなら4・D・3）の範囲に等間隔で並び、左は上から〇×△□、<b>右は上下逆の□△×〇</b>（同じマークどうしが真向かいで最大限離れ、目からの太い直線範囲も避ける）。<br>
         ③ <b>ノックバック</b>：散開中に2人へ頭割りが付く。東西の同じ側に2人付いたら、目から遠い人と、その人と同じプレステマークの人が東西を入れ替わる。<br>
-        　真ん中に女、外周に男が5体（3体並びと2体並び）。男はそれぞれ足元に大きな円範囲を出すので、3体並びの側（北）は隙間がなく、<b>南と東西</b>だけが安置になる。<b>男が3体並んでいる側を北</b>として見る。<br>
+        　ニセのペアが性別を入れ替え、<b>はぐれの女がその場で男に変わって男3体の真ん中</b>に、中央の男が女になる。真ん中に女、外周寄りに男が5体（3体並びと2体並び）。男はそれぞれ足元に大きな円範囲を出すので、3体並びの側（北）は隙間がなく、<b>南と東西</b>だけが安置になる。<b>男が3体並んでいる側を北</b>として見る。<br>
         　中央のFのノックバックで、左グループは<b>西</b>、右グループは<b>南（ミドル）／東（ファー）</b>へ飛ぶ。<br>
         ・範囲の大きさや分身の立ち位置は、判断の練習用に簡略化しています。実際の見た目とは少し違います。
       </div>
@@ -324,14 +324,16 @@ function genProblem() {
   const marks = shuffle(['circle', 'circle', 'cross', 'cross', 'tri', 'tri', 'square', 'square']);
   const m = {}; ROLES.forEach((r, i) => m[r] = marks[i]);
   const realA = -90 + 22.5 + 45 * Math.floor(Math.random() * 8);  // マーカーとマーカーの間
-  const newN = -90 + 45 * Math.floor(Math.random() * 8);
+  // はぐれの女（ニセ）はマーカーの方向に出て、ノックバックでその場で男に変わり「男3体の真ん中＝新しい北」になる
+  const loneFA = -90 + 45 * Math.floor(Math.random() * 8);
+  const newN = loneFA;
   return {
     marks: m,
     realA,
     mW: pick(['sword', 'shield']),
     fW: pick(['legs', 'staff']),
     decoyMSide: pick([1, -1]),
-    loneFA: -90 + 45 * Math.floor(Math.random() * 8),   // 外周の単独の女：8つのマーカーのどれかの上
+    loneFA,
     decoyMW: pick(['sword', 'shield']),
     decoyFW: 'staff',   // ニセの女はいつも杖
     glitch: pick(['mid', 'remote']),
@@ -669,13 +671,24 @@ function drawArena() {
   if (active && step === 2) {
     s += `<g opacity=".45">${eyeSvg(p.eyeA)}</g>`;
     // 男5体：3体並びの側が北、反対側に2体。真ん中に女
+    // 真ん中の男（北）は、はぐれの女がいた場所そのまま
+    const kbR = d => d === 0 ? CLONE_R : 12;
+    const morphing = !revealed && performance.now() < (state.kbMorphUntil || 0);
     if (revealed) [-45, 0, 45, 135, -135].forEach(d => {
       // 男の足元の円範囲（北側は3つが重なって隙間がない）
-      const [x, y] = polar(p.newN + d, 12);
+      const [x, y] = polar(p.newN + d, kbR(d));
       s += `<circle cx="${x}" cy="${y}" r="${9 * Y}" fill="rgba(255,105,105,.22)" stroke="rgba(255,140,140,.75)" stroke-width="2" clip-path="url(#arenaClip)" pointer-events="none"/>`;
     });
-    [-45, 0, 45, 135, -135].forEach(d => { const [x, y] = polar(p.newN + d, 12); s += cloneSvg('M', '', x, y, {}); });
-    s += cloneSvg('F', '', C, C, {});
+    [-45, 45, 135, -135].forEach(d => { const [x, y] = polar(p.newN + d, 12); s += cloneSvg('M', '', x, y, {}); });
+    // ノックバックの最初だけ、ニセのペアが性別を入れ替える（はぐれの女→男、中央の男→女）
+    const [nx, ny] = polar(p.newN, CLONE_R);
+    if (morphing) {
+      s += `<circle cx="${nx}" cy="${ny}" r="27" fill="rgba(255,255,255,.55)" filter="url(#glow)" pointer-events="none"/>` + cloneSvg('F', 'staff', nx, ny, { glow: true });
+      s += `<circle cx="${C}" cy="${C}" r="27" fill="rgba(255,255,255,.55)" filter="url(#glow)" pointer-events="none"/>` + cloneSvg('M', '', C, C, { glow: true });
+    } else {
+      s += cloneSvg('M', '', nx, ny, {});
+      s += cloneSvg('F', '', C, C, {});
+    }
     if (!revealed && performance.now() < (state.psLingerUntil || 0)) s += `<g opacity=".9">${psOverlay(p)}</g>`;
     if (revealed) {
       const fg = finalGroups(p).groups;
@@ -973,6 +986,9 @@ function goStep(i) {
   state.log = state.log.slice(0, i);
   if (i === 2) {
     state.psLingerUntil = performance.now() + 2000;
+    state.kbMorphUntil = performance.now() + 700;
+    clearTimeout(state.morphTimer);
+    state.morphTimer = setTimeout(drawArena, 750);
     clearTimeout(state.lingerTimer);
     state.lingerTimer = setTimeout(drawArena, 2050);
   } else state.psLingerUntil = 0;
@@ -1000,6 +1016,9 @@ function next() {
   // ノックバックに入ってから2秒間、プレステの8人の位置と頭割りを残す
   if (state.step === 2) {
     state.psLingerUntil = performance.now() + 2000;
+    state.kbMorphUntil = performance.now() + 700;
+    clearTimeout(state.morphTimer);
+    state.morphTimer = setTimeout(drawArena, 750);
     clearTimeout(state.lingerTimer);
     state.lingerTimer = setTimeout(drawArena, 2050);
   }
